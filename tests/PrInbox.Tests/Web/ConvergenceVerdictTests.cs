@@ -15,12 +15,20 @@ public class ConvergenceVerdictTests
     private static FindingsDocument MakeDoc(
         int findingsCount = 1,
         IReadOnlyList<string>? models = null,
-        AsymmetryStats? asymmetry = null)
+        AsymmetryStats? asymmetry = null,
+        IReadOnlyList<string[]>? foundBy = null)
     {
         var findings = new List<Finding>();
         for (var i = 0; i < findingsCount; i++)
         {
-            findings.Add(new Finding { Id = $"f{i:00}", Title = $"Finding {i}" });
+            findings.Add(new Finding
+            {
+                Id = $"f{i:00}",
+                Title = $"Finding {i}",
+                FoundBy = foundBy is not null && i < foundBy.Count
+                    ? foundBy[i]
+                    : Array.Empty<string>(),
+            });
         }
         return new FindingsDocument
         {
@@ -175,17 +183,47 @@ public class ConvergenceVerdictTests
     [Fact]
     public void Compute_AsymmetricGenericLabels_WhenModelCountNotTwo()
     {
-        // 3+ models: we don't know which two map to "opus_only" /
-        // "gpt_only", so fall back to generic labels rather than guess.
+        var models = new[] { "gpt-6.1-sol", "claude-opus-5.5", "mai-code-2" };
         var doc = MakeDoc(
             findingsCount: 2,
-            models: new[] { "claude-opus-4.8", "gpt-5.6-terra", "gemini-2.0" },
-            asymmetry: new AsymmetryStats { BothFound = 1, OpusOnly = 1, GptOnly = 0 });
+            models: models,
+            foundBy: new[]
+            {
+                new[] { "gpt-6.1-sol", "claude-opus-5.5" },
+                new[] { "mai-code-2" },
+            });
 
         var badge = ConvergenceVerdict.Compute(doc);
 
         Assert.Equal(ConvergenceState.Asymmetric, badge.State);
-        Assert.Contains("Opus only", badge.Tooltip);
-        Assert.Contains("GPT only", badge.Tooltip);
+        Assert.Contains("all reviewers: 0/2", badge.Tooltip);
+        Assert.Contains("mai-code-2 only: 1", badge.Tooltip);
+    }
+
+    [Fact]
+    public void Compute_ThreeReviewers_AllFound_Converged()
+    {
+        var models = new[] { "gpt-6.1-sol", "claude-opus-5.5", "mai-code-2" };
+        var doc = MakeDoc(
+            models: models,
+            foundBy: new[] { models });
+
+        var badge = ConvergenceVerdict.Compute(doc);
+
+        Assert.Equal(ConvergenceState.Converged, badge.State);
+        Assert.Contains("All 3 reviewers flagged every finding", badge.Tooltip);
+    }
+
+    [Fact]
+    public void Compute_DuplicateModelIdentifiers_Hidden()
+    {
+        var doc = MakeDoc(
+            models: new[] { "gpt-6.1-sol", "GPT-6.1-SOL" },
+            asymmetry: new AsymmetryStats { BothFound = 1 },
+            foundBy: new[] { new[] { "gpt-6.1-sol" } });
+
+        var badge = ConvergenceVerdict.Compute(doc);
+
+        Assert.Equal(ConvergenceState.Hidden, badge.State);
     }
 }

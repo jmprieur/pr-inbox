@@ -116,6 +116,19 @@ public interface IConfigService
     Task SetReviewLauncherCommandAsync(string launchCommand, CancellationToken ct = default);
 
     /// <summary>
+    /// Sets reviewer B's model in generated review briefs and mirrors it
+    /// onto the DI singleton so the next review launch picks it up without
+    /// a process restart. A blank value restores the default model.
+    /// </summary>
+    Task SetReviewLauncherReviewerBModelAsync(string reviewerBModel, CancellationToken ct = default);
+
+    /// <summary>
+    /// Sets or disables reviewer C in generated review briefs and mirrors
+    /// the setting onto the DI singleton for the next launch.
+    /// </summary>
+    Task SetReviewLauncherReviewerCModelAsync(string? reviewerCModel, CancellationToken ct = default);
+
+    /// <summary>
     /// Sets the Review-launcher tab colour
     /// (<see cref="ReviewLauncherSettings.TabColor"/>) and mirrors it onto
     /// the DI singleton so the next review launch picks it up without a

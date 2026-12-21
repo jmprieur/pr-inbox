@@ -1,6 +1,6 @@
 # Dual-Model Review Pattern
 
-> **Status:** Working hypothesis, N=2.
+> **Status:** Working hypothesis, N=2 baseline with an optional third reviewer.
 > **Companion to:** [`agents/dual-model-review.md`](../agents/dual-model-review.md)
 > **Provenance:** PR #47 (honesty-architecture, the original observation),
 > PR #50 (reviewer-reply-validator, the convergence run that motivated this agent).
@@ -23,7 +23,8 @@ ones, but no smaller).
 ## Pattern
 
 **Critique-then-fix loop driven by two independent reviewers in
-different model families, run to convergence.**
+different model families, with an optional third perspective, run to
+convergence.**
 
 ```
    ┌──────────┐
@@ -55,12 +56,17 @@ The orchestration of one round is encoded in
 [`agents/dual-model-review.md`](../agents/dual-model-review.md). The
 caller iterates; the agent does not.
 
-Current defaults are GPT-6.0 Sol (`gpt-6-sol`) as reviewer A and
-Sonnet 5.5 (`claude-sonnet-5.5`) as reviewer B, both at high reasoning.
-GPT-6.1 Sol (`gpt-6.1-sol`) orchestrates at medium reasoning. All three
-request long context, preferably at least 1M tokens where supported.
+Current plugin defaults are GPT-6.1 Sol (`gpt-6.1-sol`) as reviewer A
+and Sonnet 5.5 (`claude-sonnet-5.5`) as reviewer B, both at high
+reasoning. GPT-6.1 Sol (`gpt-6.1-sol`) orchestrates at medium reasoning.
+An optional reviewer C runs only when configured. In pr-inbox, reviewer B
+defaults to Opus 5.5 and reviewer C is off by default, with MAI Code 2
+available as an option. All active reviewers request long context,
+preferably at least 1M tokens where supported.
 These defaults do not assign the historical enumeration/lateral strengths
 below to the new models or reviewer ordering.
+For pr-inbox-generated briefs, an explicit Reviewer B model in the brief
+overrides the plugin default for that run.
 
 ## The asymmetry insight
 
@@ -98,8 +104,9 @@ is supported by N=2 observations, not proven; treat the categorical
 
 ## When to invoke
 
-Worth the cost (≈3-5 min wall, two model invocations per round, plus
-human time interpreting):
+Worth the cost (≈3-5 min wall for the two-reviewer baseline, one
+additional model invocation when reviewer C is enabled, plus human time
+interpreting):
 
 - **Validators that gate trust boundaries.** Reviewer-reply validator,
   artifact validators, schema validators with security consequences.
@@ -131,7 +138,8 @@ loops.
 
 1. **Scope.** State `{{CONTEXT}}` and `{{KNOWN_INVARIANTS}}`
    precisely. Vague scope produces vague findings.
-2. **Spawn two reviewers in parallel** (the agent does this).
+2. **Spawn the two baseline reviewers, plus optional reviewer C, in
+   parallel** (the agent does this).
 3. **Cross-reference** (the agent does this) → verdict +
    `suggested_next_prompt_steer`.
 4. **Triage.** Real bugs → fix. Stylistic noise → discard. Surfaced
@@ -210,8 +218,8 @@ the current reviewer defaults.
 | GPT-5.5 (`code-review` agent) | ~30k–50k | ~3k–8k |
 
 So a **single dual-model round** is on the order of **60k–100k input
-+ 6k–16k output tokens** total across both reviewers, plus the
-caller's own context. Dollar cost varies with the provider's
++ 6k–16k output tokens** total across both baseline reviewers, plus the
+caller's own context. Reviewer C adds a third invocation. Dollar cost varies with the provider's
 current premium-tier pricing — check the live pricing pages rather
 than relying on a number baked into this doc, which will age
 faster than the rest of the content.
@@ -256,7 +264,7 @@ data points.
   related but different: a single adversarial reviewer that does not
   read the fixer's reasoning. Adversarial-review is about
   *independence from the fixer*; dual-model-review is about
-  *independence between two reviewers*. The two compose: a
-  dual-model run can itself be the reviewer pair feeding an
+  *independence between reviewers*. The two compose: a dual-model run
+  can itself be the reviewer set feeding an
   adversarial loop.
 - PR #47, PR #50 — the two data points behind this pattern.

@@ -61,6 +61,49 @@ public class FindingsParserTests
     }
 
     [Fact]
+    public void ParseStrict_RoundTrips_ThreeReviewer_Attribution()
+    {
+        const string yaml = """
+            schema_version: 1
+            pr_url: https://github.com/owner/repo/pull/42
+            head_sha: deadbeefcafebabe1234567890abcdef12345678
+            generated_at_utc: 2026-05-15T21:00:13Z
+            models: [gpt-6.1-sol, claude-opus-5.5, mai-code-2]
+            asymmetry:
+              all_found: 1
+              model_only:
+                mai-code-2: 1
+            findings:
+              - id: f01
+                severity: medium
+                confidence: high
+                found_by: [gpt-6.1-sol, claude-opus-5.5, mai-code-2]
+                file: src/auth/TokenStore.cs
+                line: 42
+                title: shared finding
+              - id: f02
+                severity: low
+                confidence: medium
+                found_by: [mai-code-2]
+                file: docs/README.md
+                line: 1
+                title: unique finding
+            """;
+
+        var doc = _parser.ParseStrict(yaml);
+
+        doc.Models.Should().Equal("gpt-6.1-sol", "claude-opus-5.5", "mai-code-2");
+        doc.Asymmetry!.AllFound.Should().Be(1);
+        doc.Asymmetry.ModelOnly!["mai-code-2"].Should().Be(1);
+        doc.Findings[1].FoundBy.Should().Equal("mai-code-2");
+
+        var roundTrip = _parser.ParseStrict(_parser.Serialize(doc));
+        roundTrip.Asymmetry!.AllFound.Should().Be(1);
+        roundTrip.Asymmetry.ModelOnly!["mai-code-2"].Should().Be(1);
+        roundTrip.Findings[0].FoundBy.Should().HaveCount(3);
+    }
+
+    [Fact]
     public void Critical_Finding_Is_Parsed_With_Full_Fields()
     {
         var doc = _parser.ParseStrict(ValidSample);

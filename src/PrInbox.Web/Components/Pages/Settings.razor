@@ -465,6 +465,38 @@ else
         </p>
         <div class="settings-toggle">
             <label>
+                <strong>Reviewer B model</strong>
+                <span class="muted">
+                    Model id for the second independent reviewer. The selected model is included in each review brief
+                    and overrides the dual-review agent default for that run. It must differ from reviewer A
+                    (GPT-6.1 Sol) and reviewer C so findings can be attributed reliably.
+                </span>
+                <input type="text"
+                       value="@_reviewerBModel"
+                       @onchange="OnReviewerBModelChanged"
+                       placeholder="@ReviewLauncherSettings.DefaultReviewerBModel"
+                       disabled="@_busy"
+                       style="grid-column: 1 / -1; width: 100%; margin-top: .35rem;" />
+            </label>
+        </div>
+        <div class="settings-toggle">
+            <label>
+                <strong>Reviewer C model</strong>
+                <span class="muted">
+                    Optional third independent reviewer. Off by default; enabling it adds another model's perspective,
+                    along with additional review time and usage. Its model must differ from reviewers A and B.
+                </span>
+                <select value="@_reviewerCModel"
+                        @onchange="OnReviewerCModelChanged"
+                        disabled="@_busy"
+                        style="grid-column: 1 / -1; width: 100%; margin-top: .35rem;">
+                    <option value="">Off</option>
+                    <option value="mai-code-2">MAI Code 2 (mai-code-2)</option>
+                </select>
+            </label>
+        </div>
+        <div class="settings-toggle">
+            <label>
                 <strong>Launch command</strong>
                 <span class="muted">
                     The command that runs the review. Use <code>{plugindir}</code>, <code>{plugin}</code>,
@@ -582,6 +614,8 @@ else
     private bool _tabPerReview;
     private string _tabColor = string.Empty;
     private string _launchCommand = string.Empty;
+    private string _reviewerBModel = ReviewLauncherSettings.DefaultReviewerBModel;
+    private string _reviewerCModel = string.Empty;
 
     private bool _showGheForm;
     private string _gheHost = string.Empty;
@@ -720,6 +754,9 @@ else
         _tabPerReview = _cfg.ReviewLauncher.TabPerReview;
         _tabColor = _cfg.ReviewLauncher.TabColor;
         _launchCommand = _cfg.ReviewLauncher.LaunchCommand;
+        _reviewerBModel = ReviewLauncherSettings.NormalizeReviewerBModel(_cfg.ReviewLauncher.ReviewerBModel);
+        _reviewerCModel = ReviewLauncherSettings.NormalizeOptionalReviewerModel(_cfg.ReviewLauncher.ReviewerCModel)
+            ?? string.Empty;
     }
 
     private static string FormatPathFilters(IReadOnlyDictionary<string, List<string>> filters)
@@ -1253,6 +1290,32 @@ else
                 ? new ReviewLauncherSettings().LaunchCommand
                 : entered;
             SetMessage("Review launch command updated.");
+        });
+    }
+
+    private Task OnReviewerBModelChanged(ChangeEventArgs e)
+    {
+        var entered = e.Value?.ToString()?.Trim() ?? string.Empty;
+        return WrapAsync(async () =>
+        {
+            await ConfigSvc.SetReviewLauncherReviewerBModelAsync(entered);
+            _reviewerBModel = string.IsNullOrEmpty(entered)
+                ? ReviewLauncherSettings.DefaultReviewerBModel
+                : entered;
+            SetMessage($"Reviewer B model set to {_reviewerBModel}.");
+        });
+    }
+
+    private Task OnReviewerCModelChanged(ChangeEventArgs e)
+    {
+        var entered = e.Value?.ToString()?.Trim() ?? string.Empty;
+        return WrapAsync(async () =>
+        {
+            await ConfigSvc.SetReviewLauncherReviewerCModelAsync(entered);
+            _reviewerCModel = entered;
+            SetMessage(string.IsNullOrEmpty(entered)
+                ? "Reviewer C disabled."
+                : $"Reviewer C set to {entered}.");
         });
     }
 

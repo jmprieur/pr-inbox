@@ -21,17 +21,21 @@ public class ConfigProfileTests
             {
                 LaunchCommand = "agency copilot --plugin {plugin} --model {model} --agent {agent}",
                 Model = "gpt-5.6-sol",
+                ReviewerBModel = "claude-opus-5.5",
+                ReviewerCModel = "mai-code-2",
             },
         };
 
         var changes = profile.ApplyTo(config);
 
-        changes.Should().HaveCount(3);
+        changes.Should().HaveCount(5);
         config.IdentityClasses.Should().HaveCount(2);
         config.IdentityClasses[0].Name.Should().Be("EMU");
         config.ReviewLauncher.LaunchCommand
             .Should().Be("agency copilot --plugin {plugin} --model {model} --agent {agent}");
         config.ReviewLauncher.Model.Should().Be("gpt-5.6-sol");
+        config.ReviewLauncher.ReviewerBModel.Should().Be("claude-opus-5.5");
+        config.ReviewLauncher.ReviewerCModel.Should().Be("mai-code-2");
     }
 
     [Fact]
@@ -43,6 +47,24 @@ public class ConfigProfileTests
     }
 
     [Fact]
+    public void ApplyTo_Rejects_Duplicate_Reviewer_Models()
+    {
+        var config = new PrInboxConfig();
+        var profile = new ConfigProfile
+        {
+            ReviewLauncher = new ReviewLauncherProfile
+            {
+                ReviewerBModel = "gpt-6.1-sol",
+            },
+        };
+
+        var act = () => profile.ApplyTo(config);
+
+        act.Should().Throw<ArgumentException>();
+        config.ReviewLauncher.ReviewerBModel.Should().Be(ReviewLauncherSettings.DefaultReviewerBModel);
+    }
+
+    [Fact]
     public void Deserialize_MicrosoftProfileShape()
     {
         const string json = """
@@ -50,7 +72,7 @@ public class ConfigProfileTests
           "identityClasses": [
             { "name": "EMU", "host": "github.com", "aliasSuffix": "_microsoft" }
           ],
-          "reviewLauncher": { "launchCommand": "agency copilot" }
+          "reviewLauncher": { "launchCommand": "agency copilot", "reviewerCModel": "mai-code-2" }
         }
         """;
 
@@ -59,5 +81,6 @@ public class ConfigProfileTests
         profile.Should().NotBeNull();
         profile!.IdentityClasses.Should().ContainSingle(c => c.Name == "EMU" && c.AliasSuffix == "_microsoft");
         profile.ReviewLauncher!.LaunchCommand.Should().Be("agency copilot");
+        profile.ReviewLauncher.ReviewerCModel.Should().Be("mai-code-2");
     }
 }

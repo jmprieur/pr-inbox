@@ -5,7 +5,7 @@ namespace PrInbox.Core.Credentials;
 /// <summary>
 /// A lean, importable subset of <see cref="PrInboxConfig"/> that a profile file
 /// (e.g. <c>profiles/microsoft.json</c>) can set — currently the identity
-/// taxonomy and the review launch command. Keeping it lean means a profile can
+/// taxonomy and review-launcher settings. Keeping it lean means a profile can
 /// never override sources or ADO references. Applied via
 /// <c>pr-inbox config import &lt;file&gt;</c>.
 /// <para>
@@ -34,6 +34,26 @@ public sealed class ConfigProfile
     /// </summary>
     public IReadOnlyList<string> ApplyTo(PrInboxConfig config)
     {
+        var reviewerBModel = config.ReviewLauncher.ReviewerBModel;
+        var reviewerCModel = config.ReviewLauncher.ReviewerCModel;
+        var reviewerModelsChanged = false;
+        if (!string.IsNullOrWhiteSpace(ReviewLauncher?.ReviewerBModel))
+        {
+            reviewerBModel =
+                ReviewLauncherSettings.NormalizeReviewerBModel(ReviewLauncher!.ReviewerBModel);
+            reviewerModelsChanged = true;
+        }
+        if (ReviewLauncher?.ReviewerCModel is not null)
+        {
+            reviewerCModel =
+                ReviewLauncherSettings.NormalizeOptionalReviewerModel(ReviewLauncher.ReviewerCModel);
+            reviewerModelsChanged = true;
+        }
+        if (reviewerModelsChanged)
+        {
+            ReviewLauncherSettings.ValidateDistinctReviewerModels(reviewerBModel, reviewerCModel);
+        }
+
         var changes = new List<string>();
         if (IdentityClasses is { Count: > 0 })
         {
@@ -51,6 +71,16 @@ public sealed class ConfigProfile
             config.ReviewLauncher.Model = ReviewLauncher!.Model!.Trim();
             changes.Add("review model");
         }
+        if (!string.IsNullOrWhiteSpace(ReviewLauncher?.ReviewerBModel))
+        {
+            config.ReviewLauncher.ReviewerBModel = reviewerBModel;
+            changes.Add("reviewer B model");
+        }
+        if (ReviewLauncher?.ReviewerCModel is not null)
+        {
+            config.ReviewLauncher.ReviewerCModel = reviewerCModel;
+            changes.Add("reviewer C model");
+        }
         return changes;
     }
 }
@@ -63,4 +93,10 @@ public sealed class ReviewLauncherProfile
 
     /// <summary>Overrides <see cref="ReviewLauncherSettings.Model"/> when set.</summary>
     public string? Model { get; init; }
+
+    /// <summary>Overrides <see cref="ReviewLauncherSettings.ReviewerBModel"/> when set.</summary>
+    public string? ReviewerBModel { get; init; }
+
+    /// <summary>Overrides or disables <see cref="ReviewLauncherSettings.ReviewerCModel"/> when set.</summary>
+    public string? ReviewerCModel { get; init; }
 }

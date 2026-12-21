@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using PrInbox.Core.Credentials;
 using PrInbox.Core.Reviewing;
 using PrInbox.Core.Storage;
 using Spectre.Console;
@@ -23,6 +24,7 @@ internal sealed class ReviewCommand : AsyncCommand<ReviewSettings>
     {
         var db = new PrInboxDb(PrInboxDb.DefaultUserConnectionString());
         await new MigrationRunner().MigrateAsync(db.ConnectionString);
+        var config = await PrInboxConfig.LoadAsync();
 
         var briefService = new BriefService(
             new PullRequestRepository(db),
@@ -33,7 +35,10 @@ internal sealed class ReviewCommand : AsyncCommand<ReviewSettings>
         BriefResult result;
         try
         {
-            result = await briefService.CreateBriefAsync(settings.PrId, CancellationToken.None);
+            result = await briefService.CreateBriefAsync(
+                settings.PrId, CancellationToken.None,
+                config.ReviewLauncher.ReviewerBModel,
+                config.ReviewLauncher.ReviewerCModel);
         }
         catch (BriefCreationException ex)
         {

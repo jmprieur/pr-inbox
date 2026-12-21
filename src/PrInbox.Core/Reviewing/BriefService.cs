@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using PrInbox.Core.Credentials;
 using PrInbox.Core.Models;
 using PrInbox.Core.Storage;
 
@@ -78,7 +79,11 @@ public sealed class BriefService
         _reviewRepo = reviewRepo;
     }
 
-    public async Task<BriefResult> CreateBriefAsync(string prUrl, CancellationToken ct)
+    public async Task<BriefResult> CreateBriefAsync(
+        string prUrl,
+        CancellationToken ct,
+        string reviewerBModel = ReviewLauncherSettings.DefaultReviewerBModel,
+        string? reviewerCModel = null)
     {
         if (!PrUrl.TryCanonicalize(prUrl, out var canonical))
         {
@@ -114,7 +119,8 @@ public sealed class BriefService
         var briefPath = Path.Combine(runDir, "brief.md");
         var metadataPath = Path.Combine(runDir, "metadata.json");
 
-        var brief = BuildBriefMarkdown(row, snapshot, openThreads, recentBotThreads, priorRuns, runDir);
+        var brief = BuildBriefMarkdown(
+            row, snapshot, openThreads, recentBotThreads, priorRuns, runDir, reviewerBModel, reviewerCModel);
         await File.WriteAllTextAsync(briefPath, brief, ct);
 
         // Copy the findings schema and posting-style sidecar next to the
@@ -212,8 +218,13 @@ public sealed class BriefService
         IReadOnlyList<ObservedThreadRow> openThreads,
         IReadOnlyList<ObservedThreadRow> recentBotThreads,
         IReadOnlyList<ReviewRunRow> priorRuns,
-        string runDir)
+        string runDir,
+        string reviewerBModel = ReviewLauncherSettings.DefaultReviewerBModel,
+        string? reviewerCModel = null)
     {
+        reviewerBModel = ReviewLauncherSettings.NormalizeReviewerBModel(reviewerBModel);
+        reviewerCModel = ReviewLauncherSettings.NormalizeOptionalReviewerModel(reviewerCModel);
+        ReviewLauncherSettings.ValidateDistinctReviewerModels(reviewerBModel, reviewerCModel);
         var sb = new StringBuilder();
 
         var shortHead = ShortSha(snapshot.HeadSha);
@@ -397,10 +408,21 @@ public sealed class BriefService
         sb.AppendLine("## Output contract");
         sb.AppendLine();
         sb.AppendLine("You are running **as** the dual-model-review agent — do the review yourself with the asymmetry pattern; do not spawn another dual-model-review.");
+        sb.AppendLine($"For this run, use `{reviewerBModel}` as reviewer B, overriding the agent's default model.");
+        if (reviewerCModel is null)
+        {
+            sb.AppendLine("Reviewer C is disabled; do not spawn a third reviewer.");
+        }
+        else
+        {
+            sb.AppendLine($"For this run, also use `{reviewerCModel}` as reviewer C, in parallel and independently from reviewers A and B.");
+        }
         sb.AppendLine();
         sb.AppendLine($"Write `findings.yaml` (schema v1, see `./findings.schema.json` next to this brief) to this run directory:");
         sb.AppendLine();
         sb.AppendLine($"`{runDir}`");
+        sb.AppendLine();
+        sb.AppendLine("For multi-reviewer runs, set `models` to the exact active model identifiers and populate `found_by` on every finding with the identifiers of the reviewers who raised it. In `asymmetry`, set `all_found` to the number of findings raised by every active reviewer, and set `model_only` to a count for each active model (findings raised by exactly that one model). Preserve partial agreement in each finding's `found_by`; it is neither `all_found` nor `model_only`.");
         sb.AppendLine();
         sb.AppendLine("Follow the posting conventions in `./posting-style.md` (sibling) for comment location, tone, and code suggestions.");
         sb.AppendLine();

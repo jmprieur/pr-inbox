@@ -488,7 +488,7 @@ On the Inbox findings cell:
 | Badge | Meaning |
 |---|---|
 | (hidden) | Zero findings — `✓ clean` shows instead; or only one reviewer ran |
-| `✓✓` converged (green) | Both reviewers flagged **every** finding — highest confidence |
+| `✓✓` converged (green) | All configured reviewers flagged **every** finding — highest confidence |
 | `⚠` asymmetric (amber) | At least one finding came from a single reviewer; worth a second look |
 
 Tooltip shows the count delta and the names of the models involved.
@@ -497,7 +497,7 @@ Tooltip shows the count delta and the names of the models involved.
 
 `✓ clean` appears when a review **ran** and produced zero findings. An
 unreviewed PR shows no findings cell content at all — don't read missing
-content as "clean." When two reviewers both came back empty, the pill's
+content as "clean." When all configured reviewers came back empty, the pill's
 tooltip says so (e.g. "2 reviewers agree").
 
 ### Bot-comment count
@@ -607,14 +607,18 @@ Persisted settings that take effect on the **next** review you launch
 | **Yolo** | Appends `--yolo` to the review CLI invocation (`--allow-all-tools --allow-all-paths --allow-all-urls`), skipping every permission prompt. Faster and truly unattended — use only when you trust the agent. |
 | **Tab colour** | Colours the Windows Terminal tab for every review so it stands out from ordinary terminals. Accepts a hex like `#5da4ff`; leave blank to disable. |
 | **One tab per review** *(experimental)* | On: each review opens as a tab in one shared window (`pr-inbox-reviews`) instead of its own window — less desktop clutter when several run at once. Trade-off: the Inbox's per-review window controls don't apply in tab mode, and closing the shared window closes every review tab. Off (default): one window per review. |
+| **Reviewer B model** | Model id for the second independent reviewer in generated briefs. Defaults to `claude-opus-5.5`; change it to customize reviewer B for future runs. It must differ from reviewer A and reviewer C. |
+| **Reviewer C model** | Optional third reviewer. Off by default; MAI Code 2 (`mai-code-2`) is available. Its model must differ from reviewers A and B. |
 
 The review orchestrator defaults to `gpt-6.1-sol` with medium reasoning.
-The independent reviewer pair defaults to `gpt-6-sol` (GPT-6.0 Sol)
-and `claude-sonnet-5.5` (Sonnet 5.5), both with high reasoning. All three
-request `long_context`, preferably at least 1M tokens where supported;
-the tier does not guarantee a particular token count. Existing saved
-commands/models remain unchanged; update Settings or import the updated
-profile to adopt the new defaults.
+The plugin's reviewer pair defaults to `gpt-6.1-sol` (GPT-6.1 Sol)
+and `claude-sonnet-5.5` (Sonnet 5.5), both with high reasoning. In
+pr-inbox, reviewer B defaults to `claude-opus-5.5` and the optional
+reviewer C defaults off; enabling C currently offers `mai-code-2`.
+Generated briefs carry these per-user choices. The orchestrator and all
+active reviewers request `long_context`, preferably at least 1M tokens
+where supported; the tier does not guarantee a particular token count.
+Existing saved launch commands/orchestrator models remain unchanged.
 
 If you need fancier overrides (different model, different plugin),
 use the env vars in [§ Review launcher overrides](README.md#review-launcher-overrides).
@@ -739,8 +743,8 @@ from the CLI, the same seven steps run:
    - Your open threads with status
    - Recent bot comments (Copilot review, Copilot coding agent) since
      the last brief
-   - Standard `dual-model-review` invocation block (`gpt-6-sol` +
-     `claude-sonnet-5.5`,
+   - Standard `dual-model-review` invocation block (`gpt-6.1-sol` +
+     the per-user Reviewer B model,
      asymmetry instructions, `do NOT post`, `diff_anchorable` flag,
      95%+ inline filter)
    - Staleness clause ("verify PR HEAD is still `<sha>` before posting")
