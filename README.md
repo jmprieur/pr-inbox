@@ -24,8 +24,10 @@ will run the actual `dual-model-review`.
 
 Reviewing many PRs at scale across three platforms with two identities is
 manual. The pain is not the review skill itself — that's mature
-(`dual-model-review` with `gpt-6-sol` + `claude-sonnet-5.5`, retaining the
-cross-family diversity motivated by the historical N=6 runs).
+(`dual-model-review` with `gpt-6.1-sol` + `claude-sonnet-5.5`, retaining the
+cross-family diversity motivated by the historical N=6 runs). Each user can
+override reviewer B's model and optionally enable reviewer C (MAI Code 2)
+in Settings for pr-inbox-generated reviews.
 The pain is:
 
 | Pain | What `pr-inbox` does about it |

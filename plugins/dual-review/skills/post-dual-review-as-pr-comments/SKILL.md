@@ -63,7 +63,7 @@ PR.
 | Input | Description |
 |---|---|
 | `pr_ref` | PR identity. One of: `owner/repo#N`, full URL, or `(owner, repo, number)` triple. |
-| `verdict` | The structured `dual-model-review` output (the YAML object from §6 of that agent). The skill reads `verdict.run_id`, `verdict.round`, `verdict.head_sha`, `verdict.base_sha` (optional), and `verdict.verdict` as load-bearing fields. `verdict.run_id` is **required and shape-validated**: Step 0 refuses with `malformed_verdict` if absent, empty, whitespace-only, longer than 128 chars, or contains any character outside the allowlist `[A-Za-z0-9_.:-]` (UUID v4 / ULID / dotted-composite compatible). The allowlist is mechanically necessary because Step 5 interpolates `run_id` raw into an HTML-comment dedup marker; a producer-controlled `-->` would otherwise escape the marker and inject Markdown into the review body. `verdict.round` must be a non-negative integer (same marker-escape rationale). `verdict.head_sha` must be exactly 40 lowercase hex chars; Step 1 compares it against the live PR head and refuses with `stale_verdict` on mismatch (force-push detection). `verdict.base_sha` is optional; if present it must also be 40 lowercase hex chars, and Step 1 refuses with `stale_verdict_base` on mismatch (base-advance detection). `verdict.verdict` must be one of the §6 enum literals (`CONVERGED`, `CRITICALS_FOUND`, `DISAGREEMENT`, `FINDINGS_FOUND`, `INCOMPLETE`); a typo or out-of-enum value is `malformed_verdict`. Step 0 also enforces verdict↔buckets cross-field consistency (e.g. `CRITICALS_FOUND` requires ≥1 high/critical finding in `agreed_findings ∪ unique_to_a ∪ unique_to_b ∪ disagreements`). (Earlier drafts allowed an "older producer fallback" that disabled idempotency or accepted any non-empty string; both paths were removed.) |
+| `verdict` | The structured `dual-model-review` output (the YAML object from §6 of that agent). The skill reads `verdict.run_id`, `verdict.round`, `verdict.head_sha`, `verdict.base_sha` (optional), and `verdict.verdict` as load-bearing fields. `verdict.run_id` is **required and shape-validated**: Step 0 refuses with `malformed_verdict` if absent, empty, whitespace-only, longer than 128 chars, or contains any character outside the allowlist `[A-Za-z0-9_.:-]` (UUID v4 / ULID / dotted-composite compatible). The allowlist is mechanically necessary because Step 5 interpolates `run_id` raw into an HTML-comment dedup marker; a producer-controlled `-->` would otherwise escape the marker and inject Markdown into the review body. `verdict.round` must be a non-negative integer (same marker-escape rationale). `verdict.head_sha` must be exactly 40 lowercase hex chars; Step 1 compares it against the live PR head and refuses with `stale_verdict` on mismatch (force-push detection). `verdict.base_sha` is optional; if present it must also be 40 lowercase hex chars, and Step 1 refuses with `stale_verdict_base` on mismatch (base-advance detection). `verdict.verdict` must be one of the §6 enum literals (`CONVERGED`, `CRITICALS_FOUND`, `DISAGREEMENT`, `FINDINGS_FOUND`, `INCOMPLETE`); a typo or out-of-enum value is `malformed_verdict`. Step 0 also enforces verdict↔buckets cross-field consistency (e.g. `CRITICALS_FOUND` requires ≥1 high/critical finding in `agreed_findings ∪ unique_to_a ∪ unique_to_b ∪ unique_to_c ∪ shared_subset_findings ∪ disagreements`). (Earlier drafts allowed an "older producer fallback" that disabled idempotency or accepted any non-empty string; both paths were removed.) |
 | `event` | Optional override of the review event. Default: derived from `verdict.verdict` per the table below. **Cannot override** an `INCOMPLETE` verdict to a posting event — see §Escalation. |
 | `body_preamble` | Optional text prepended to the auto-generated summary body. |
 | `auth` | Caller-provided GitHub auth (typically `gh` CLI session). The skill uses `gh api`. |
@@ -161,8 +161,9 @@ codepath.
    `base_sha` is a degraded-but-recoverable state, not a hard
    refusal.
 
-5. **Cross-field `not_run` invariant.** If `reviewer_a.outcome ==
-   "not_run"` or `reviewer_b.outcome == "not_run"`, the only valid
+5. **Cross-field `not_run` invariant.** If either baseline reviewer
+   outcome is `"not_run"`, or if `reviewer_c` is present and its
+   outcome is `"not_run"`, the only valid
    `verdict.verdict` per the producer's §5 verdict table is
    `INCOMPLETE`. Otherwise refuse with `reason: malformed_verdict,
    message: "reviewer outcome 'not_run' requires verdict==INCOMPLETE;
@@ -175,8 +176,10 @@ codepath.
    `prior_findings_rejected`, `malformed_input`),
    `incomplete_reason.message` must be a non-empty string, and
    `incomplete_reason.missing` must be a list whose elements are
-   each one of the literal strings `"reviewer_a"` or `"reviewer_b"`
-   (no duplicates, length 0–2). Furthermore the `missing` list MUST
+   each one of the literal strings `"reviewer_a"`, `"reviewer_b"`, or
+   `"reviewer_c"` (no duplicates, length 0–3). `"reviewer_c"` is
+   valid only when the optional `reviewer_c` block is present.
+   Furthermore the `missing` list MUST
    be consistent with the actual `not_run` outcomes, with a carve-out
    for the input-rejection codepath:
    - **Forward direction (always):** every name in `missing` MUST
@@ -190,8 +193,8 @@ codepath.
      `malformed_input`, the reverse direction is NOT enforced —
      producer §6 explicitly allows `missing: []` in those cases
      because no reviewer was ever spawned, so "missing" relative
-     to a successful pair is the wrong frame; both reviewers are
-     `not_run` but the cause is input rejection, not reviewer
+     to the configured reviewers is the wrong frame; active
+     reviewers are `not_run` but the cause is input rejection, not reviewer
      unavailability. Without this carve-out, the consumer would
      falsely reject every `prior_findings_rejected` /
      `malformed_input` verdict as `malformed_verdict`.
@@ -216,7 +219,8 @@ codepath.
    `agreed_findings` by `severity ∈ {critical, high}`.
    - `CRITICALS_FOUND` ⇒ at least one finding of severity `critical`
      or `high` MUST appear in `agreed_findings`, `unique_to_a`,
-     `unique_to_b`, or `disagreements` (severity check applied to
+     `unique_to_b`, `unique_to_c`, `shared_subset_findings`, or
+     `disagreements` (severity check applied to
      each bucket's per-finding `severity` field). An empty
      bucket-union under `CRITICALS_FOUND` would otherwise drive the
      default-event mapping `CRITICALS_FOUND ⇒ REQUEST_CHANGES`
@@ -227,9 +231,11 @@ codepath.
      `critical`/`high` (those would have been classified
      `CRITICALS_FOUND`).
    - `DISAGREEMENT` ⇒ `disagreements` bucket MUST be non-empty.
-   - `CONVERGED` ⇒ both reviewer outcomes MUST be `greenlight`
-     AND all four finding/disagreement buckets (`agreed_findings`,
-     `unique_to_a`, `unique_to_b`, `disagreements`) MUST be empty.
+   - `CONVERGED` ⇒ reviewer A and B, plus reviewer C when present,
+     MUST have `greenlight` outcomes AND all finding/disagreement
+     buckets (`agreed_findings`, `unique_to_a`, `unique_to_b`,
+     `unique_to_c`, `shared_subset_findings`, `disagreements`) MUST
+     be empty.
    - `INCOMPLETE` ⇒ no bucket-level invariant beyond guard 6's
      `incomplete_reason` requirements.
 
@@ -333,7 +339,7 @@ opt-in is overkill.
 ### Step 2 — Verify anchors
 
 For every finding in `agreed_findings`, `unique_to_a`, `unique_to_b`,
-and `disagreements`:
+`unique_to_c`, `shared_subset_findings`, and `disagreements`:
 
 1. Parse the diff. For each `diff --git` block, identify the
    post-change file from the `+++ b/<path>` header (handles renames
@@ -467,17 +473,20 @@ length further.
 
 **Verdict: {verdict}**
 
-{if both reviewer_a.outcome and reviewer_b.outcome are in
-{greenlight, findings} (i.e. neither is `not_run`):}
-Independent review by `{reviewer_a.model}` and `{reviewer_b.model}`,
-spawned in parallel. {one-line synthesis}
+{if reviewer_a.outcome and reviewer_b.outcome, plus reviewer_c.outcome
+when reviewer_c is present, are in {greenlight, findings}
+(i.e. none is `not_run`):}
+Independent review by `{reviewer_a.model}` and `{reviewer_b.model}`
+{plus `{reviewer_c.model}` when reviewer_c is present}, spawned in
+parallel. {one-line synthesis}
 {else — INCOMPLETE was caught at Step 0, so this branch is
 defensive only; if rendering ever reaches it, render the honest
 form using verdict.incomplete_reason.missing to identify which
-reviewer responded:}
-⚠ This review is incomplete. Only `{whichever reviewer responded}`
-returned a usable outcome; `{other reviewer}` did not (`outcome:
-not_run`). The single reviewer's findings follow.
+reviewers responded:}
+⚠ This review is incomplete. The configured reviewers who returned
+usable outcomes are `{responded reviewer names}`; `{missing reviewer
+names}` did not (`outcome: not_run`). Only returned reviewers'
+findings follow.
 
 ### Convergent findings ({len(agreed_findings)})
 
@@ -488,6 +497,14 @@ not_run`). The single reviewer's findings follow.
 
 ### Unique to {reviewer_b.model} ({len(unique_to_b)})
 {list — these are lateral-pattern wins}
+
+### Unique to {reviewer_c.model} ({len(unique_to_c)})
+{include only when reviewer_c is present; these are findings reported
+only by reviewer C}
+
+### Shared subset ({len(shared_subset_findings)})
+{include when non-empty; findings shared by at least two reviewers,
+but not all active reviewers}
 
 ### Disagreements ({len(disagreements)})
 {list — same code, conflicting conclusions; human decides}

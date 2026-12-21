@@ -10,11 +10,9 @@ namespace PrInbox.Web.Services;
 /// </summary>
 /// <remarks>
 /// Convergence semantics: two or more reviewer models ran and an explicit
-/// <c>asymmetry</c> block reports zero on every counter. That's the
-/// strongest signal the dual-model-review protocol emits — two
-/// structurally-different reviewers independently arrived at "no findings"
-/// on the same diff. The inbox badge shouldn't waste pixels saying so,
-/// but the hover tooltip and the review-page callout both surface it.
+/// <c>asymmetry</c> block reports zero on every applicable counter. The
+/// inbox badge shouldn't waste pixels saying so, but the hover tooltip and
+/// review-page callout both surface it.
 /// </remarks>
 public static class CleanVerdict
 {
@@ -26,8 +24,23 @@ public static class CleanVerdict
     /// </summary>
     public static bool IsConverged(FindingsDocument doc)
     {
-        return doc.Models.Count >= 2
-            && doc.Asymmetry is { BothFound: 0 } asym
+        if (doc.Models.Count < 2
+            || doc.Models.Distinct(StringComparer.OrdinalIgnoreCase).Count() != doc.Models.Count
+            || doc.Asymmetry is not { } asym)
+        {
+            return false;
+        }
+
+        if (asym.AllFound is not null || asym.ModelOnly is not null)
+        {
+            return asym.AllFound == 0
+                && asym.ModelOnly is { } modelOnly
+                && doc.Models.All(model =>
+                    modelOnly.TryGetValue(model, out var count) && count == 0);
+        }
+
+        return doc.Models.Count == 2
+            && asym.BothFound == 0
             && (asym.OpusOnly ?? 0) == 0
             && (asym.GptOnly ?? 0) == 0;
     }

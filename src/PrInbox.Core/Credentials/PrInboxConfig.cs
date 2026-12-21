@@ -200,6 +200,42 @@ public sealed class BotConfig
 /// </summary>
 public sealed class ReviewLauncherSettings
 {
+    public const string DefaultReviewerAModel = "gpt-6.1-sol";
+    public const string DefaultReviewerBModel = "claude-opus-5.5";
+    private const string ReviewerBModelCharacters =
+        "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._:/";
+
+    public static string NormalizeReviewerBModel(string? model)
+        => NormalizeOptionalReviewerModel(model) ?? DefaultReviewerBModel;
+
+    public static string? NormalizeOptionalReviewerModel(string? model)
+    {
+        var trimmed = model?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        if (trimmed.Length > 128 || trimmed.Any(c => !ReviewerBModelCharacters.Contains(c)))
+        {
+            throw new ArgumentException(
+                "Reviewer model must be a model identifier containing only letters, digits, '.', '-', '_', ':', or '/'.",
+                nameof(model));
+        }
+        return trimmed;
+    }
+
+    public static void ValidateDistinctReviewerModels(string reviewerBModel, string? reviewerCModel)
+    {
+        var models = new[] { DefaultReviewerAModel, reviewerBModel, reviewerCModel }
+            .Where(model => !string.IsNullOrWhiteSpace(model))
+            .Select(model => model!);
+        var duplicate = models
+            .GroupBy(model => model, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicate is not null)
+        {
+            throw new ArgumentException(
+                $"Reviewer models must be distinct; '{duplicate.Key}' is selected for more than one reviewer.");
+        }
+    }
+
     /// <summary>
     /// The full command the launcher runs, with <c>{plugindir}</c>,
     /// <c>{plugin}</c>, <c>{model}</c>, and <c>{agent}</c> placeholders.
@@ -252,7 +288,20 @@ public sealed class ReviewLauncherSettings
     public string Plugin { get; init; } = "market:dual-review@jmprieur/pr-inbox";
 
     /// <summary>Model id substituted into the <c>{model}</c> placeholder.</summary>
-    public string Model { get; set; } = "gpt-6.1-sol";
+    public string Model { get; set; } = DefaultReviewerAModel;
+
+    /// <summary>
+    /// Model id requested for reviewer B in each generated review brief.
+    /// The brief tells the dual-review agent to use this instead of its
+    /// default for that run.
+    /// </summary>
+    public string ReviewerBModel { get; set; } = DefaultReviewerBModel;
+
+    /// <summary>
+    /// Optional model id for a third independent reviewer. Null disables
+    /// reviewer C.
+    /// </summary>
+    public string? ReviewerCModel { get; set; }
 
     /// <summary>Agent id substituted into the <c>{agent}</c> placeholder.</summary>
     public string Agent { get; init; } = "dual-review:dual-model-review";

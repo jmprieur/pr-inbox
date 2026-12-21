@@ -9,8 +9,10 @@ Read alongside `README.md` (user-facing) and `AMBIGUITIES.md` (open decisions).*
 
 Jean-Marc reviews many PRs at scale across `github.com`, GitHub Enterprise
 (Microsoft's GHE), and Azure DevOps. The `dual-model-review` skill defaults to
-`gpt-6-sol` + `claude-sonnet-5.5` with high reasoning and long context,
-orchestrated by `gpt-6.1-sol` at medium reasoning with long context.
+`gpt-6.1-sol` + `claude-sonnet-5.5` with high reasoning and long context,
+orchestrated by `gpt-6.1-sol` at medium reasoning with long context. The
+pr-inbox Settings page lets each user override reviewer B and optionally
+enable reviewer C for generated briefs.
 The cross-family asymmetry pattern was established with earlier models
 across N=6 runs as of PRs #4133/#51/#53/#4248; those observations do not
 establish the same strengths or blind spots for the current defaults.

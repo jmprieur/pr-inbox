@@ -75,6 +75,37 @@ public class CleanVerdictTests
     }
 
     [Fact]
+    public void IsConverged_UsesGenericCounts_WhenAvailable_ForTwoModels()
+    {
+        var doc = MakeDoc(
+            models: new[] { "gpt-6.1-sol", "claude-opus-5.5" },
+            asymmetry: new AsymmetryStats
+            {
+                BothFound = 0,
+                OpusOnly = 0,
+                GptOnly = 0,
+                AllFound = 1,
+                ModelOnly = new Dictionary<string, int>
+                {
+                    ["gpt-6.1-sol"] = 0,
+                    ["claude-opus-5.5"] = 0,
+                },
+            });
+
+        Assert.False(CleanVerdict.IsConverged(doc));
+    }
+
+    [Fact]
+    public void IsConverged_DuplicateModelIdentifiers_False()
+    {
+        var doc = MakeDoc(
+            models: new[] { "gpt-6.1-sol", "GPT-6.1-SOL" },
+            asymmetry: new AsymmetryStats { BothFound = 0, OpusOnly = 0, GptOnly = 0 });
+
+        Assert.False(CleanVerdict.IsConverged(doc));
+    }
+
+    [Fact]
     public void BuildTooltip_Converged_TwoReviewers_FullVerdict()
     {
         var doc = MakeDoc(
@@ -146,11 +177,19 @@ public class CleanVerdictTests
     [Fact]
     public void BuildTooltip_ThreeOrMoreModels_CountReflectsModelsCount()
     {
-        // Forward-compat: if/when the dual-model protocol becomes triple-
-        // model, the count should track Models.Count, not a hardcoded 2.
+        // The optional third reviewer is counted by the declared model list.
         var doc = MakeDoc(
             models: new[] { "claude-opus-4.8", "gpt-5.6-terra", "gemini-3.0" },
-            asymmetry: new AsymmetryStats { BothFound = 0, OpusOnly = 0, GptOnly = 0 },
+            asymmetry: new AsymmetryStats
+            {
+                AllFound = 0,
+                ModelOnly = new Dictionary<string, int>
+                {
+                    ["claude-opus-4.8"] = 0,
+                    ["gpt-5.6-terra"] = 0,
+                    ["gemini-3.0"] = 0,
+                },
+            },
             age: TimeSpan.FromHours(1));
 
         var s = CleanVerdict.BuildTooltip(doc, _now);
@@ -158,5 +197,24 @@ public class CleanVerdictTests
         Assert.Equal(
             "Reviewed clean 1h ago · 3 reviewers agree · claude-opus-4.8 + gpt-5.6-terra + gemini-3.0",
             s);
+    }
+
+    [Fact]
+    public void IsConverged_ThreeModels_CounterShowsUniqueFinding_False()
+    {
+        var doc = MakeDoc(
+            models: new[] { "gpt-6.1-sol", "claude-opus-5.5", "mai-code-2" },
+            asymmetry: new AsymmetryStats
+            {
+                AllFound = 0,
+                ModelOnly = new Dictionary<string, int>
+                {
+                    ["gpt-6.1-sol"] = 0,
+                    ["claude-opus-5.5"] = 0,
+                    ["mai-code-2"] = 1,
+                },
+            });
+
+        Assert.False(CleanVerdict.IsConverged(doc));
     }
 }

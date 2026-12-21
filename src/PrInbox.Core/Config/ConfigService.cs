@@ -246,6 +246,28 @@ public sealed class ConfigService : IConfigService
     }
 
     /// <inheritdoc />
+    public async Task SetReviewLauncherReviewerBModelAsync(string reviewerBModel, CancellationToken ct = default)
+    {
+        var cfg = await PrInboxConfig.LoadAsync(_configPath, ct);
+        var normalized = ReviewLauncherSettings.NormalizeReviewerBModel(reviewerBModel);
+        ReviewLauncherSettings.ValidateDistinctReviewerModels(
+            normalized, cfg.ReviewLauncher.ReviewerCModel);
+        cfg.ReviewLauncher.ReviewerBModel = normalized;
+        await SaveAndRefreshAsync(cfg, ct);
+    }
+
+    /// <inheritdoc />
+    public async Task SetReviewLauncherReviewerCModelAsync(string? reviewerCModel, CancellationToken ct = default)
+    {
+        var cfg = await PrInboxConfig.LoadAsync(_configPath, ct);
+        var normalized = ReviewLauncherSettings.NormalizeOptionalReviewerModel(reviewerCModel);
+        ReviewLauncherSettings.ValidateDistinctReviewerModels(
+            cfg.ReviewLauncher.ReviewerBModel, normalized);
+        cfg.ReviewLauncher.ReviewerCModel = normalized;
+        await SaveAndRefreshAsync(cfg, ct);
+    }
+
+    /// <inheritdoc />
     public async Task SetRepoPathFiltersAsync(
         IReadOnlyDictionary<string, IReadOnlyList<string>> filters,
         CancellationToken ct = default)
@@ -441,6 +463,8 @@ public sealed class ConfigService : IConfigService
         _singleton.ReviewLauncher.TabColor = cfg.ReviewLauncher.TabColor;
         _singleton.ReviewLauncher.TabPerReview = cfg.ReviewLauncher.TabPerReview;
         _singleton.ReviewLauncher.LaunchCommand = cfg.ReviewLauncher.LaunchCommand;
+        _singleton.ReviewLauncher.ReviewerBModel = cfg.ReviewLauncher.ReviewerBModel;
+        _singleton.ReviewLauncher.ReviewerCModel = cfg.ReviewLauncher.ReviewerCModel;
     }
 
     private static string DefaultIdFor(SourceConfigKind kind, string host) => kind switch

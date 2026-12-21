@@ -60,7 +60,10 @@ public sealed class ReviewLauncher : IReviewLauncher, IAsyncDisposable
         BriefResult brief;
         try
         {
-            brief = await briefService.CreateBriefAsync(prUrl, ct);
+            brief = await briefService.CreateBriefAsync(
+                prUrl, ct,
+                _config.ReviewLauncher.ReviewerBModel,
+                _config.ReviewLauncher.ReviewerCModel);
         }
         catch (BriefCreationException ex)
         {

@@ -290,6 +290,57 @@ public class BriefServiceTests
     }
 
     [Fact]
+    public void Output_Contract_Uses_Reviewer_B_Model_From_Settings()
+    {
+        var pr = MakePr();
+        var snap = MakeSnapshot();
+
+        var md = BriefService.BuildBriefMarkdown(pr, snap,
+            openThreads: Array.Empty<ObservedThreadRow>(),
+            recentBotThreads: Array.Empty<ObservedThreadRow>(),
+            priorRuns: Array.Empty<ReviewRunRow>(),
+            runDir: @"C:\runs\x",
+            reviewerBModel: "claude-opus-5.5");
+
+        Assert.Contains("use `claude-opus-5.5` as reviewer B", md);
+        Assert.Contains("Reviewer C is disabled", md);
+    }
+
+    [Fact]
+    public void Output_Contract_Enables_Reviewer_C_When_Configured()
+    {
+        var pr = MakePr();
+        var snap = MakeSnapshot();
+
+        var md = BriefService.BuildBriefMarkdown(pr, snap,
+            openThreads: Array.Empty<ObservedThreadRow>(),
+            recentBotThreads: Array.Empty<ObservedThreadRow>(),
+            priorRuns: Array.Empty<ReviewRunRow>(),
+            runDir: @"C:\runs\x",
+            reviewerBModel: "claude-opus-5.5",
+            reviewerCModel: "mai-code-2");
+
+        Assert.Contains("use `mai-code-2` as reviewer C", md);
+        Assert.Contains("populate `found_by` on every finding", md);
+        Assert.Contains("set `all_found`", md);
+        Assert.Contains("set `model_only` to a count for each active model", md);
+    }
+
+    [Fact]
+    public void Output_Contract_Rejects_Duplicate_Reviewer_Models()
+    {
+        var pr = MakePr();
+        var snap = MakeSnapshot();
+
+        Assert.Throws<ArgumentException>(() => BriefService.BuildBriefMarkdown(pr, snap,
+            openThreads: Array.Empty<ObservedThreadRow>(),
+            recentBotThreads: Array.Empty<ObservedThreadRow>(),
+            priorRuns: Array.Empty<ReviewRunRow>(),
+            runDir: @"C:\runs\x",
+            reviewerBModel: "gpt-6.1-sol"));
+    }
+
+    [Fact]
     public void Prior_Findings_For_Same_Head_Are_Surfaced_As_Callout()
     {
         var pr = MakePr();

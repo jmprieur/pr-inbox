@@ -39,16 +39,22 @@
       "type": "array",
       "items": { "type": "string" },
       "minItems": 1,
-      "description": "Model identifiers used by the review (e.g. claude-opus-4.8, gpt-5.6-terra). If only one model was available, list just that one; do not invent a second."
+      "description": "Exact model identifiers used by the review (e.g. gpt-6.1-sol, claude-opus-5.5, mai-code-2)."
     },
     "asymmetry": {
       "type": "object",
       "additionalProperties": true,
-      "description": "Diagnostic breakdown of model agreement. Free-shape so future tools can extend without a schema bump. If only one model was available, set `single_model: <count>` (total findings from the single model) and omit the cross-model counts.",
+      "description": "Diagnostic breakdown of model agreement. For multi-reviewer runs, all_found counts findings raised by every active reviewer and model_only maps each model id to its count of findings raised by exactly that model. Free-shape so future tools can extend without a schema bump.",
       "properties": {
         "both_found": { "type": "integer", "minimum": 0 },
         "opus_only": { "type": "integer", "minimum": 0 },
         "gpt_only":  { "type": "integer", "minimum": 0 },
+        "all_found": { "type": "integer", "minimum": 0 },
+        "model_only": {
+          "type": "object",
+          "additionalProperties": { "type": "integer", "minimum": 0 },
+          "description": "Count of findings reported by exactly one model, keyed by model id; include every active model, including zero counts."
+        },
         "single_model": { "type": "integer", "minimum": 0 }
       }
     },

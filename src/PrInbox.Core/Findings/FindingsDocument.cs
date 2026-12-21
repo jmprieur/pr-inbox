@@ -21,7 +21,7 @@ public sealed record FindingsDocument
 
     public DateTimeOffset GeneratedAtUtc { get; init; }
 
-    /// <summary>Model identifiers used by the review (e.g. claude-opus-4.8, gpt-5.6-terra).</summary>
+    /// <summary>Model identifiers used by the review (e.g. gpt-6.1-sol, claude-opus-5.5, mai-code-2).</summary>
     public IReadOnlyList<string> Models { get; init; } = Array.Empty<string>();
 
     /// <summary>Diagnostic breakdown of model agreement; free-shape map for forward compatibility.</summary>
@@ -30,12 +30,14 @@ public sealed record FindingsDocument
     public IReadOnlyList<Finding> Findings { get; init; } = Array.Empty<Finding>();
 }
 
-/// <summary>Model-asymmetry diagnostics. Numbers may be null if not computed.</summary>
+/// <summary>Reviewer-agreement diagnostics. Numbers may be null if not computed.</summary>
 public sealed record AsymmetryStats
 {
     public int BothFound { get; init; }
     public int? OpusOnly { get; init; }
     public int? GptOnly { get; init; }
+    public int? AllFound { get; init; }
+    public Dictionary<string, int>? ModelOnly { get; init; }
 }
 
 /// <summary>One actionable finding in the document.</summary>

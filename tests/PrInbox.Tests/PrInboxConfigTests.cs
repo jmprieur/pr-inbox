@@ -16,6 +16,8 @@ public class PrInboxConfigTests
         config.Ado.Projects.Should().BeEmpty();
         config.Bots.ExtraLogins.Should().BeEmpty();
         config.ReviewLauncher.Model.Should().Be("gpt-6.1-sol");
+        config.ReviewLauncher.ReviewerBModel.Should().Be("claude-opus-5.5");
+        config.ReviewLauncher.ReviewerCModel.Should().BeNull();
         config.ReviewLauncher.ResolveLaunchCommand().Should().Be(
             "copilot --plugin-dir  --model gpt-6.1-sol --reasoning-effort medium --context long_context --agent dual-review:dual-model-review");
         config.ReviewLauncher.AllowAllPaths.Should().BeFalse();
